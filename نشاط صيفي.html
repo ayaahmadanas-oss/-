@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity: MCU vs MPU</title>
+    <style>
+         :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #cccccc;
+            --primary-blue: #0076c0;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        
+        .header-container {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+        
+        .activity-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #2e7d32;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .timer {
+            font-size: 22px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .main-container {
+            display: flex;
+            width: 100%;
+            max-width: 1000px;
+            gap: 30px;
+            position: relative;
+        }
+        /* منطقة البطاقات المراد سحبها */
+        
+        .source-zone {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            align-content: start;
+            background: #eef1f6;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px dashed #b0bec5;
+            min-height: 450px;
+        }
+        
+        .drag-item {
+            padding: 12px 10px;
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: grab;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+            transition: transform 0.2s, opacity 0.2s;
+            user-select: none;
+            min-height: 65px;
+            line-height: 1.4;
+        }
+        
+        .drag-item:active {
+            cursor: grabbing;
+        }
+        
+        .drag-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+        /* مجموعات التصنيف */
+        
+        .target-zone {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        
+        .group-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #455a64;
+            margin-bottom: 10px;
+        }
+        
+        .slots-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            min-height: 180px;
+        }
+        
+        .drop-slot {
+            border: 2px dashed #b0bec5;
+            border-radius: 6px;
+            min-height: 65px;
+            background-color: #fafafa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.2s, border-color 0.2s;
+            position: relative;
+            padding: 2px;
+        }
+        
+        .drop-slot.hovered {
+            background-color: #e0f2f1;
+            border-color: #009688;
+        }
+        /* زر الإرسال */
+        
+        .footer-actions {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        
+        .submit-btn {
+            background-color: #eceff1;
+            color: #78909c;
+            border: 2px solid #b0bec5;
+            padding: 12px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .submit-btn.active {
+            background-color: var(--primary-blue);
+            color: white;
+            border-color: var(--primary-blue);
+            box-shadow: 0 4px 10px rgba(0, 118, 192, 0.3);
+        }
+        /* ألوان التصحيح بعد الضغط على إرسال */
+        
+        .correct-flash {
+            border: 2px solid #4caf50 !important;
+            background-color: #e8f5e9 !important;
+        }
+        
+        .wrong-flash {
+            border: 2px solid #f44336 !important;
+            background-color: #ffebee !important;
+        }
+        
+        .status-icon {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 10;
+        }
+        
+        .icon-check {
+            background-color: #4caf50;
+        }
+        
+        .icon-x {
+            background-color: #f44336;
+        }
+        /* شاشة النهاية (Game Complete) */
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 400px;
+        }
+        
+        .modal-content h2 {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        .score-details {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 25px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        
+        .score-box title {
+            display: block;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .score-box .val {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary-blue);
+        }
+        
+        .modal-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .modal-btn:hover {
+            background: #f5f5f5;
+        }
+        
+        .modal-btn.primary {
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+        }
+        
+        .modal-btn.primary:hover {
+            background: #005fa0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header-container">
+        <div class="activity-title">
+            <span>🎮</span> Activity
+        </div>
+        <div class="timer" id="timerDisplay">0:00</div>
+    </div>
+
+    <div class="main-container">
+        <div class="source-zone" id="sourceZone">
+        </div>
+
+        <div class="target-zone">
+            <div>
+                <div class="group-title">Microcontroller (MCU)</div>
+                <div class="slots-container" data-group="MCU">
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="group-title">Microprocessor (MPU)</div>
+                <div class="slots-container" data-group="MPU">
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                    <div class="drop-slot"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer-actions">
+        <button class="submit-btn" id="submitBtn" disabled>Submit Answers</button>
+    </div>
+
+    <div class="modal-overlay" id="resultModal">
+        <div class="modal-content">
+            <h2>Game Complete</h2>
+            <div class="score-details">
+                <div class="score-box">
+                    <span class="title">Score</span>
+                    <span class="val" id="finalScore">0/10</span>
+                </div>
+                <div class="score-box">
+                    <span class="title">Time</span>
+                    <span class="val" id="finalTime">00.0s</span>
+                </div>
+            </div>
+            <button class="modal-btn primary" onclick="location.reload()">Start again</button>
+        </div>
+    </div>
+
+    <script>
+        // الألوان المستوحاة من الفيديو بدقة
+        const colors = {
+            blue: '#0288d1',
+            red: '#e53935',
+            orange: '#f57c00',
+            green: '#43a047',
+            purple: '#8e24aa',
+            teal: '#00897b'
+        };
+
+        // البيانات الكاملة للبطاقات من واقع الفيديو والتصنيف الصحيح لها
+        const cardData = [{
+            id: 1,
+            text: "Runs one main program reliably",
+            type: "MCU",
+            color: colors.blue
+        }, {
+            id: 2,
+            text: "Small all-in-one computer",
+            type: "MCU",
+            color: colors.red
+        }, {
+            id: 3,
+            text: "Larger and more power-hungry",
+            type: "MPU",
+            color: colors.orange
+        }, {
+            id: 4,
+            text: "Used in devices like laptops, tablets, and consoles",
+            type: "MPU",
+            color: colors.green
+        }, {
+            id: 5,
+            text: "Has CPU, memory, and I/O on one chip",
+            type: "MCU",
+            color: colors.purple
+        }, {
+            id: 6,
+            text: "Runs complex systems and many apps",
+            type: "MPU",
+            color: colors.blue
+        }, {
+            id: 7,
+            text: "Used in devices like smart locks, wearables, and toys",
+            type: "MCU",
+            color: colors.green
+        }, {
+            id: 8,
+            text: "Mainly the CPU only",
+            type: "MPU",
+            color: colors.red
+        }, {
+            id: 9,
+            text: "Needs external memory and components",
+            type: "MPU",
+            color: colors.purple
+        }, {
+            id: 10,
+            text: "Low power and low cost",
+            type: "MCU",
+            color: colors.teal
+        }];
+
+        let seconds = 0;
+        let timerInterval;
+        const sourceZone = document.getElementById('sourceZone');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // بدء العداد الزمني
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                seconds++;
+                let mins = Math.floor(seconds / 60);
+                let secs = seconds % 60;
+                document.getElementById('timerDisplay').innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            }, 1000);
+        }
+
+        // خلط البطاقات عشوائياً عند البداية
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        // إنشاء وعرض البطاقات في القائمة اليسرى
+        function initGame() {
+            const shuffledData = shuffle([...cardData]);
+            shuffledData.forEach(data => {
+                const card = document.createElement('div');
+                card.classList.add('drag-item');
+                card.setAttribute('draggable', 'true');
+                card.setAttribute('id', `card-${data.id}`);
+                card.style.backgroundColor = data.color;
+                card.innerText = data.text;
+
+                // أحداث السحب الخاصة بالبطاقة
+                card.addEventListener('dragstart', () => card.classList.add('dragging'));
+                card.addEventListener('dragend', () => card.classList.add('dragging'));
+
+                sourceZone.appendChild(card);
+            });
+            startTimer();
+        }
+
+        // تفعيل مناطق الإسقاط (الخانات الفارغة)
+        document.querySelectorAll('.drop-slot').forEach(slot => {
+            slot.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!slot.hasChildNodes()) {
+                    slot.classList.add('hovered');
+                }
+            });
+
+            slot.addEventListener('dragleave', () => slot.classList.remove('hovered'));
+
+            slot.addEventListener('drop', (e) => {
+                e.preventDefault();
+                slot.classList.remove('hovered');
+                const draggingCard = document.querySelector('.dragging');
+
+                if (draggingCard && !slot.hasChildNodes()) {
+                    slot.appendChild(draggingCard);
+                    checkAllPlaced();
+                }
+            });
+        });
+
+        // السماح بإرجاع البطاقة إلى المنطقة الرمادية إذا تراجع المستخدم
+        sourceZone.addEventListener('dragover', (e) => e.preventDefault());
+        sourceZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const draggingCard = document.querySelector('.dragging');
+            if (draggingCard) {
+                sourceZone.appendChild(draggingCard);
+                checkAllPlaced();
+            }
+        });
+
+        // التحقق مما إذا تم ملء جميع الـ 10 خانات لتفعيل زر الإرسال
+        function checkAllPlaced() {
+            const placedCount = document.querySelectorAll('.drop-slot .drag-item').length;
+            if (placedCount === 10) {
+                submitBtn.removeAttribute('disabled');
+                submitBtn.classList.add('active');
+            } else {
+                submitBtn.setAttribute('disabled', 'true');
+                submitBtn.classList.remove('active');
+            }
+        }
+
+        // عند الضغط على زر التحقق والإرسال
+        submitBtn.addEventListener('click', () => {
+            clearInterval(timerInterval);
+            let score = 0;
+
+            document.querySelectorAll('.slots-container').forEach(container => {
+                const expectedGroup = container.getAttribute('data-group');
+                const slots = container.querySelectorAll('.drop-slot');
+
+                slots.forEach(slot => {
+                    const card = slot.querySelector('.drag-item');
+                    if (card) {
+                        const cardId = card.id.replace('card-', '');
+                        const originalData = cardData.find(d => d.id == cardId);
+
+                        // التحقق هل التصنيف صحيح أم خطأ وإظهار الأيقونة واللون
+                        if (originalData.type === expectedGroup) {
+                            score++;
+                            slot.classList.add('correct-flash');
+                            slot.insertAdjacentHTML('beforeend', '<div class="status-icon icon-check">✓</div>');
+                        } else {
+                            slot.classList.add('wrong-flash');
+                            slot.insertAdjacentHTML('beforeend', '<div class="status-icon icon-x">✕</div>');
+                        }
+                    }
+                });
+            });
+
+            // إظهار النتيجة النهائية بعد ثانية ونصف تماماً كأنيميشن الفيديو
+            setTimeout(() => {
+                document.getElementById('finalScore').innerText = `${score}/10`;
+                document.getElementById('finalTime').innerText = `${seconds}.0s`;
+                document.getElementById('resultModal').style.display = 'flex';
+            }, 1500);
+        });
+
+        // تشغيل اللعبة فور تحميل الصفحة
+        window.onload = initGame;
+    </script>
+</body>
+
+</html>
